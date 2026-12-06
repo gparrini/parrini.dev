@@ -117,8 +117,10 @@
   meas.remove();
 
   /* pixels soltos que também orbitam */
+  // data-anim="drop" (padrão): o GIF cai em cima da logo · data-anim="orbit": letras orbitam e formam a logo
+  var MODE = root.getAttribute('data-anim') === 'orbit' ? 'orbit' : 'drop';
   var dots = [];
-  for (var i = 0; i < 8; i++) dots.push(el('div', 'plk__dot', logo));
+  if (MODE === 'orbit') for (var i = 0; i < 8; i++) dots.push(el('div', 'plk__dot', logo));
 
   /* ---------- geometria (px, no referencial da logo) ---------- */
   var G = {};
@@ -321,17 +323,61 @@
   }
 
   root.addEventListener('click', function () {
-    if (formAt < 0) { loaded = true; MIN_ORBIT = 0; }
+    if (MODE === 'orbit' && formAt < 0) { loaded = true; MIN_ORBIT = 0; }
     else exit();
   });
   d.addEventListener('keydown', function (e) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { if (!exiting) exit(); } });
 
   var started = false;
+  /* modo rápido: ícone gira, letras sobem por uma máscara, GIF cai e aterrissa na logo */
+  function introDrop() {
+    logo.style.overflow = 'hidden';
+    A(glow, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 1100, easing: outExpo, fill: 'forwards' });
+    pieces.forEach(function (p, i) {
+      if (p.kind === 'icon') {
+        A(p.el, [
+          { transform: 'scale(0) rotate(-140deg)', opacity: 0 },
+          { transform: 'scale(1.18) rotate(12deg)', opacity: 1, offset: .6 },
+          { transform: 'scale(1) rotate(0)', opacity: 1 }
+        ], { duration: 650, delay: 60, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' });
+      } else {
+        A(p.el, [
+          { transform: 'translateY(' + (logo.offsetHeight * .75) + 'px) rotate(8deg)' },
+          { transform: 'translateY(0) rotate(0)' }
+        ], { duration: 650, delay: 200 + i * 45, easing: outExpo, fill: 'backwards' });
+      }
+    });
+    var drop = 420, fall = 520, d2 = fall / .5;
+    A(gif, [
+      { transform: 'translateY(-110%) scale(.8,1.16)', opacity: 0, easing: 'cubic-bezier(.55,0,1,.55)' },
+      { transform: 'translateY(0) scale(.94,1.08)', opacity: 1, offset: .5, easing: 'cubic-bezier(.2,.7,.4,1)' },
+      { transform: 'translateY(0) scale(1.16,.82)', offset: .6, easing: 'cubic-bezier(.3,.6,.5,1)' },
+      { transform: 'translateY(-5%) scale(.96,1.05)', offset: .76, easing: 'cubic-bezier(.5,0,.7,.4)' },
+      { transform: 'translateY(0) scale(1.03,.97)', offset: .88, easing: 'ease-out' },
+      { transform: 'translateY(0) scale(1,1)' }
+    ], { duration: d2, delay: drop, fill: 'both' });
+    A(shadow, [
+      { opacity: 0, transform: 'scale(.2)' },
+      { opacity: .6, transform: 'scale(.6)', offset: .48 },
+      { opacity: 1, transform: 'scale(1.12)', offset: .6 },
+      { opacity: 1, transform: 'scale(1)' }
+    ], { duration: d2, delay: drop, fill: 'both' });
+    A(skip, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 900, fill: 'forwards' });
+    setTimeout(function () { logo.style.overflow = ''; impact(); }, drop + fall);
+    var minEnd = drop + fall + 850, t1 = Date.now();
+    (function waitLoad() {
+      if (exiting) return;
+      if (loaded && Date.now() - t1 >= minEnd) exit();
+      else setTimeout(waitLoad, 60);
+    })();
+  }
+
   function start() {
     if (started) return;
     started = true;
     measure();
     window.addEventListener('resize', measure);
+    if (MODE === 'drop') { introDrop(); return; }
     intro();
     raf = requestAnimationFrame(frame);
   }
